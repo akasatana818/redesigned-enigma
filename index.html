@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <!-- スマホで文字が小さくなりすぎないようにする設定 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>シンプルToDoアプリ</title>
+
+  <!-- ==================== 見た目(CSS) ==================== -->
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 32px 16px;
+      color: #222222;
+      font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+      font-size: 22px; /* 基本の文字サイズをさらに大きく */
+      line-height: 1.6;
+      position: relative;
+      overflow-x: hidden;
+
+      /* 枠を画面の上下左右のど真ん中に置く */
+      display: flex;
+      justify-content: center;
+      align-items: center;
+
+      /* ポップな背景：パステルカラーのドット柄＋グラデーション */
+      background-color: #fff6fa;
+      background-image:
+        radial-gradient(#ffd1e3 2px, transparent 2px),
+        radial-gradient(#c7f0ff 2px, transparent 2px),
+        linear-gradient(135deg, #fff5d6 0%, #ffe6f2 50%, #e0f7ff 100%);
+      background-size: 36px 36px, 36px 36px, 100% 100%;
+      background-position: 0 0, 18px 18px, 0 0;
+    }
+
+    /* 背景のお菓子の飾り */
+    .sweets-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .sweet {
+      position: absolute;
+      font-size: 3.4rem;
+      opacity: 0.85;
+      user-select: none;
+      will-change: transform; /* アニメーションを滑らかにする設定 */
+    }
+
+    /* タスク追加時にお菓子を高速移動させるクラス */
+    .sweets-bg.turbo .sweet {
+      animation: sweet-dash 0.35s linear infinite;
+    }
+
+    /* 偶数番目のお菓子は逆方向に高速回転・移動させてにぎやかにする */
+    .sweets-bg.turbo .sweet:nth-child(even) {
+      animation: sweet-dash-reverse 0.3s linear infinite;
+    }
+
+    /* 高速移動アニメーション（右回り＋大きくジャンプ） */
+    @keyframes sweet-dash {
+      0% {
+        transform: translate(0, 0) rotate(0deg) scale(1);
+      }
+      25% {
+        transform: translate(90px, -70px) rotate(180deg) scale(1.25);
+      }
+      50% {
+        transform: translate(-80px, 80px) rotate(360deg) scale(0.95);
+      }
+      75% {
+        transform: translate(70px, 60px) rotate(540deg) scale(1.2);
+      }
+      100% {
+        transform: translate(0, 0) rotate(720deg) scale(1);
+      }
+    }
+
+    /* 高速移動アニメーション（左回り＋逆方向にダッシュ） */
+    @keyframes sweet-dash-reverse {
+      0% {
+        transform: translate(0, 0) rotate(0deg) scale(1);
+      }
+      25% {
+        transform: translate(-90px, 70px) rotate(-180deg) scale(1.2);
+      }
+      50% {
+        transform: translate(85px, -85px) rotate(-360deg) scale(1.3);
+      }
+      75% {
+        transform: translate(-65px, -60px) rotate(-540deg) scale(0.95);
+      }
+      100% {
+        transform: translate(0, 0) rotate(-720deg) scale(1);
+      }
+    }
+
+    .sweet-1  { top: 4%;     left: 4%;   transform: rotate(-15deg); font-size: 4rem; }
+    .sweet-2  { top: 6%;     right: 5%;  transform: rotate(12deg);  font-size: 3.8rem; }
+    .sweet-3  { top: 22%;    left: 2%;   transform: rotate(18deg);  font-size: 3.2rem; }
+    .sweet-4  { top: 25%;    right: 3%;  transform: rotate(-12deg); font-size: 3.6rem; }
+    .sweet-5  { top: 44%;    left: 1%;   transform: rotate(-10deg); font-size: 3.8rem; }
+    .sweet-6  { top: 46%;    right: 2%;  transform: rotate(15deg);  font-size: 3.5rem; }
+    .sweet-7  { top: 66%;    left: 3%;   transform: rotate(14deg);  font-size: 3.3rem; }
+    .sweet-8  { top: 68%;    right: 4%;  transform: rotate(-16deg); font-size: 3.9rem; }
+    .sweet-9  { bottom: 6%;  left: 5%;   transform: rotate(-8deg);  font-size: 4rem; }
+    .sweet-10 { bottom: 5%;  right: 6%;  transform: rotate(15deg);  font-size: 3.6rem; }
+    .sweet-11 { top: 2%;     left: 26%;  transform: rotate(-12deg); font-size: 3.2rem; }
+    .sweet-12 { top: 3%;     right: 26%; transform: rotate(10deg);  font-size: 3.4rem; }
+    .sweet-13 { bottom: 3%;  left: 25%;  transform: rotate(11deg);  font-size: 3.3rem; }
+    .sweet-14 { bottom: 2%;  right: 25%; transform: rotate(-9deg);  font-size: 3.5rem; }
+    .sweet-15 { top: 14%;    left: 14%;  transform: rotate(20deg);  font-size: 3rem; }
+    .sweet-16 { bottom: 14%; right: 14%; transform: rotate(-18deg); font-size: 3.1rem; }
+
+    /* アプリ全体の枠：幅を600pxに大きく、中は背景と被らないはっきりした白にする */
+    .app {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 600px; /* 枠全体を大きく */
+      padding: 40px 32px; /* 中の余白もゆったり */
+      border-radius: 28px;
+      /* 中は背景とは違うはっきりした白(#ffffff)、ふち(border)は虹色 */
+      background:
+        linear-gradient(#ffffff, #ffffff) padding-box,
+        linear-gradient(135deg, #ff6b9d, #ffd93d, #6bcb77, #4d96ff, #c77dff) border-box;
+      border: 8px solid transparent;
+      /* カラフルな影を重ねて楽しい雰囲気にする */
+      box-shadow:
+        -12px -12px 28px rgba(255, 217, 61, 0.5),
+        12px 12px 28px rgba(77, 150, 255, 0.45),
+        -12px 14px 32px rgba(255, 107, 157, 0.4),
+        12px -12px 28px rgba(107, 203, 119, 0.35);
+    }
+
+    /* タイトルの文字だけを虹色にする */
+    h1 {
+      font-size: 3rem; /* タイトルをさらに大きく */
+      margin: 0 0 28px 0;
+      text-align: center;
+      font-weight: bold;
+      background: linear-gradient(
+        90deg,
+        #e60012 0%,
+        #f39800 18%,
+        #d4a000 35%,
+        #009944 52%,
+        #0099d9 70%,
+        #00479d 85%,
+        #8e00a8 100%
+      );
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .input-form {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    /* テキスト入力欄 */
+    .todo-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 62px;
+      padding: 12px 16px;
+      font-size: 1.4rem;
+      color: #222222;
+      background-color: #f8f9fa;
+      border: 2px solid #ff99c8;
+      border-radius: 14px;
+      box-shadow: 0 4px 10px rgba(255, 153, 200, 0.2);
+    }
+
+    /* ボタン共通の見た目（押しやすくてポップに） */
+    button {
+      min-height: 62px;
+      padding: 12px 22px;
+      font-size: 1.35rem;
+      font-weight: bold;
+      color: #222222;
+      background-color: #ffe0f0;
+      border: 2px solid #ff85c0;
+      border-radius: 14px;
+      box-shadow: 0 4px 0 #ff85c0;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    button:hover {
+      background-color: #ffc2e2;
+    }
+
+    /* 押したときに少し沈む動き */
+    button:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #ff85c0;
+    }
+
+    /* 削除ボタンは水色系で区別しやすくする */
+    .delete-btn {
+      background-color: #d9f2ff;
+      border-color: #5cb8ff;
+      box-shadow: 0 4px 0 #5cb8ff;
+    }
+
+    .delete-btn:hover {
+      background-color: #b8e6ff;
+    }
+
+    .delete-btn:active {
+      box-shadow: 0 2px 0 #5cb8ff;
+    }
+
+    /* キーボード操作で選択中（フォーカス中）の枠線をはっきり出す */
+    .todo-input:focus-visible,
+    button:focus-visible,
+    .todo-checkbox:focus-visible {
+      outline: 3px solid #005fcc;
+      outline-offset: 2px;
+    }
+
+    .todo-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 2px dashed #ffb3d9;
+    }
+
+    .todo-item {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 18px 6px;
+      border-bottom: 2px dashed #a8e0ff;
+    }
+
+    .todo-checkbox {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      cursor: pointer;
+      accent-color: #ff5ca8; /* チェックしたときの色をピンクに */
+    }
+
+    .todo-text {
+      flex: 1;
+      font-size: 1.55rem; /* やることの文字を大きく */
+      word-break: break-word;
+    }
+
+    .todo-item.done .todo-text {
+      text-decoration: line-through;
+      color: #767676;
+    }
+
+    .empty-message {
+      text-align: center;
+      font-size: 1.35rem;
+      color: #444444;
+      padding: 32px 10px;
+      margin: 0;
+      border-top: 2px dashed #ffb3d9;
+      border-bottom: 2px dashed #a8e0ff;
+    }
+
+    .count-text {
+      margin-top: 22px;
+      font-size: 1.35rem;
+      font-weight: bold;
+      color: #333333;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 背景のお菓子の飾り -->
+  <div id="sweets-bg" class="sweets-bg" aria-hidden="true">
+    <span class="sweet sweet-1">🍩</span>
+    <span class="sweet sweet-2">🧁</span>
+    <span class="sweet sweet-3">🍬</span>
+    <span class="sweet sweet-4">🍪</span>
+    <span class="sweet sweet-5">🍰</span>
+    <span class="sweet sweet-6">🍭</span>
+    <span class="sweet sweet-7">🍫</span>
+    <span class="sweet sweet-8">🍓</span>
+    <span class="sweet sweet-9">🍮</span>
+    <span class="sweet sweet-10">🍦</span>
+    <span class="sweet sweet-11">🍡</span>
+    <span class="sweet sweet-12">🍨</span>
+    <span class="sweet sweet-13">🥐</span>
+    <span class="sweet sweet-14">🥞</span>
+    <span class="sweet sweet-15">🍒</span>
+    <span class="sweet sweet-16">🍿</span>
+  </div>
+
+  <!-- ==================== 画面の部品(HTML) ==================== -->
+  <main class="app">
+    <h1>ToDoリスト</h1>
+
+    <form id="todo-form" class="input-form">
+      <input
+        type="text"
+        id="todo-input"
+        class="todo-input"
+        placeholder="やることを入力"
+        aria-label="新しいやることを入力"
+      >
+      <button type="submit">追加</button>
+    </form>
+
+    <p id="empty-message" class="empty-message">
+      まだやることがありません。上の欄に入力して追加しましょう。
+    </p>
+
+    <ul id="todo-list" class="todo-list"></ul>
+
+    <p id="count-text" class="count-text"></p>
+  </main>
+
+  <!-- ==================== 動き(JavaScript) ==================== -->
+  <script>
+    const STORAGE_KEY = "simple_todo_items";
+
+    const todoForm = document.getElementById("todo-form");
+    const todoInput = document.getElementById("todo-input");
+    const todoList = document.getElementById("todo-list");
+    const emptyMessage = document.getElementById("empty-message");
+    const countText = document.getElementById("count-text");
+    const sweetsBg = document.getElementById("sweets-bg");
+
+    let todos = loadTodos();
+    let turboTimer = null; // お菓子を高速移動させるタイマー
+
+    // お菓子を一瞬（1.5秒間）高速移動させる関数
+    function boostSweets() {
+      // 連続で追加したときもタイマーをリセットして最初から動かす
+      if (turboTimer !== null) {
+        clearTimeout(turboTimer);
+      }
+      sweetsBg.classList.remove("turbo");
+      // ブラウザにリセットを認識させるためのおまじない
+      void sweetsBg.offsetWidth;
+      sweetsBg.classList.add("turbo");
+
+      // 1.5秒（1500ミリ秒）たったら元の位置に戻す
+      turboTimer = setTimeout(function () {
+        sweetsBg.classList.remove("turbo");
+        turboTimer = null;
+      }, 1500);
+    }
+
+    function loadTodos() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved === null) {
+          return [];
+        }
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed;
+        }
+        return [];
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function saveTodos() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+      } catch (error) {
+      }
+    }
+
+    function renderTodos() {
+      todoList.innerHTML = "";
+
+      if (todos.length === 0) {
+        emptyMessage.style.display = "block";
+        todoList.style.display = "none";
+        countText.textContent = "";
+        return;
+      }
+
+      emptyMessage.style.display = "none";
+      todoList.style.display = "block";
+
+      let remainingCount = 0;
+
+      for (let i = 0; i < todos.length; i++) {
+        const item = todos[i];
+        if (!item.done) {
+          remainingCount++;
+        }
+
+        const li = document.createElement("li");
+        li.className = "todo-item";
+        if (item.done) {
+          li.classList.add("done");
+        }
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "todo-checkbox";
+        checkbox.checked = item.done;
+        checkbox.setAttribute("aria-label", item.text + " を完了にする");
+        checkbox.addEventListener("change", function () {
+          todos[i].done = checkbox.checked;
+          saveTodos();
+          renderTodos();
+        });
+
+        const textSpan = document.createElement("span");
+        textSpan.className = "todo-text";
+        textSpan.textContent = item.text;
+
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "delete-btn";
+        deleteButton.textContent = "削除";
+        deleteButton.addEventListener("click", function () {
+          todos.splice(i, 1);
+          saveTodos();
+          renderTodos();
+        });
+
+        li.appendChild(checkbox);
+        li.appendChild(textSpan);
+        li.appendChild(deleteButton);
+
+        todoList.appendChild(li);
+      }
+
+      countText.textContent = "残り " + remainingCount + " 件(全部で " + todos.length + " 件)";
+    }
+
+    todoForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+
+      const text = todoInput.value.trim();
+      if (text === "") {
+        return;
+      }
+
+      todos.push({
+        text: text,
+        done: false
+      });
+
+      saveTodos();
+      renderTodos();
+      boostSweets(); // タスク追加時にお菓子を高速移動させる
+
+      todoInput.value = "";
+      todoInput.focus();
+    });
+
+    renderTodos();
+  </script>
+</body>
+</html>
